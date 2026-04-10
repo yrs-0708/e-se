@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>手机安全隐患普查</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            background: #fff;
+        }
+        .screen {
+            display: none;
+            min-height: 100vh;
+            width: 100%;
+            padding: 20px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+        }
+        .screen.active {
+            display: flex;
+        }
+        .esc-hint {
+            position: fixed;
+            bottom: 15px;
+            right: 15px;
+            font-size: 12px;
+            color: #999;
+            z-index: 9999;
+            background: rgba(255,255,255,0.9);
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+        /* 阶段1：诱饵页 */
+        .screen-1 {
+            background: #fff;
+        }
+        .fake-emblem {
+            width: 90px;
+            height: 90px;
+            margin-bottom: 25px;
+            background: linear-gradient(135deg, #f5f5f5, #e8e8e8);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 50px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+        }
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #222;
+            margin-bottom: 15px;
+        }
+        .subtitle {
+            font-size: 15px;
+            color: #666;
+            margin-bottom: 45px;
+            line-height: 1.8;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 18px 55px;
+            font-size: 19px;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.4);
+        }
+        .btn-primary:active {
+            transform: scale(0.96);
+        }
+        .footer-hint {
+            position: absolute;
+            bottom: 50px;
+            font-size: 12px;
+            color: #999;
+            padding: 0 20px;
+        }
+        /* 阶段2：假权限请求 */
+        .screen-2 {
+            background: rgba(0,0,0,0.6);
+        }
+        .modal {
+            background: white;
+            border-radius: 18px;
+            padding: 28px;
+            width: 92%;
+            max-width: 350px;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.35);
+        }
+        .modal-title {
+            font-size: 17px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 22px;
+        }
+        .permission-item {
+            display: flex;
+            align-items: center;
+            padding: 14px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 15px;
+        }
+        .permission-item:last-child {
+            border-bottom: none;
+        }
+        .check-icon {
+            color: #4CAF50;
+            margin-right: 12px;
+            font-size: 20px;
+        }
+        .permission-text {
+            color: #555;
+        }
+        .btn-allow {
+            width: 100%;
+            background: #007AFF;
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 17px;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-top: 18px;
+        }
+        /* 阶段3-4：扫描页 */
+        .screen-3, .screen-4 {
+            background: #000;
+            color: #0f0;
+            font-family: "Courier New", monospace;
+        }
+        .scan-container {
+            width: 100%;
+            max-width: 420px;
+            padding: 15px;
+        }
+        .scan-title {
+            font-size: 17px;
+            margin-bottom: 35px;
+            color: #0f0;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 28px;
+            background: #1a1a1a;
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 25px;
+            border: 1px solid #333;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #0f0, #0c0);
+            transition: width 0.1s;
+        }
+        .progress-fill.danger {
+            background: linear-gradient(90deg, #f00, #c00);
+        }
+        .scan-log {
+            text-align: left;
+            font-size: 14px;
+            line-height: 2.2;
+            min-height: 140px;
+        }
+        .log-item {
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        .warning-text {
+            font-size: 30px;
+            font-weight: bold;
+            color: #f00;
+            margin: 25px 0;
+            animation: blink 0.3s infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .emergency-log {
+            color: #f66;
+            font-size: 14px;
+            text-align: left;
+            line-height: 2.4;
+        }
+        /* 阶段5：反转页 */
+        .screen-5 {
+            background: linear-gradient(135deg, #FF69B4, #FF1493);
+            color: white;
+        }
+        .laugh-text {
+            font-size: 44px;
+            font-weight: bold;
+            margin-bottom: 25px;
+            text-shadow: 3px 3px 0 #c71585;
+        }
+        .tease-text {
+            font-size: 18px;
+            margin-bottom: 35px;
+            line-height: 1.9;
+            padding: 0 15px;
+        }
+        .funny-image {
+            width: 260px;
+            height: 260px;
+            border-radius: 25px;
+            object-fit: cover;
+            box-shadow: 0 12px 50px rgba(0,0,0,0.35);
+            margin-bottom: 35px;
+            border: 6px solid white;
+        }
+        .btn-continue {
+            background: white;
+            color: #FF1493;
+            border: none;
+            padding: 16px 45px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+        }
+        /* 阶段6：最终页 */
+        .screen-6 {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        .result-label {
+            font-size: 16px;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+        .score-text {
+            font-size: 72px;
+            font-weight: bold;
+            margin: 15px 0 25px;
+        }
+        .comment {
+            font-size: 18px;
+            margin-bottom: 45px;
+            line-height: 1.9;
+            padding: 0 25px;
+        }
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            width: 88%;
+            max-width: 310px;
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.25);
+            color: white;
+            border: 2px solid rgba(255,255,255,0.6);
+            padding: 16px 28px;
+            font-size: 17px;
+            border-radius: 50px;
+            cursor: pointer;
+        }
+        .btn-secondary:active {
+            background: rgba(255,255,255,0.4);
+        }
+        /* Flash overlay */
+        .flash-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #f00;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9998;
+        }
+        .flash-overlay.flash {
+            animation: flashAnim 0.12s ease-out;
+        }
+        @keyframes flashAnim {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 0.7; }
+        }
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 110px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(0,0,0,0.85);
+            color: white;
+            padding: 14px 28px;
+            border-radius: 25px;
+            font-size: 15px;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 10000;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+        /* 响应式 */
+        @media (min-width: 768px) {
+            .title { font-size: 30px; }
+            .subtitle { font-size: 17px; }
+            .funny-image { width: 320px; height: 320px; }
+            .laugh-text { font-size: 52px; }
+            .score-text { font-size: 90px; }
+            .warning-text { font-size: 36px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="flash-overlay" id="flashOverlay"></div>
+    <div class="toast" id="toast">链接已复制到剪贴板！</div>
+    <!-- 阶段1：诱饵页 -->
+    <div class="screen screen-1 active" id="screen1">
+        <div class="fake-emblem">🏛️</div>
+        <h1 class="title">国家手机安全中心</h1>
+        <p class="subtitle">2026年度全国手机安全隐患普查<br>一键检测你的手机是否存在隐私泄露风险<br>全程仅需10秒</p>
+        <button class="btn-primary" onclick="goToScreen(2)">立即开始检测</button>
+        <p class="footer-hint">本检测为公益项目，不收集任何个人数据 | 按ESC可随时退出</p>
+    </div>
+    <!-- 阶段2：假权限请求 -->
+    <div class="screen screen-2" id="screen2">
+        <div class="modal">
+            <div class="modal-title">「手机安全中心」请求以下权限</div>
+            <div class="permission-item">
+                <span class="check-icon">✅</span>
+                <span class="permission-text">设备震动权限（已允许）</span>
+            </div>
+            <div class="permission-item">
+                <span class="check-icon">✅</span>
+                <span class="permission-text">屏幕亮度权限（已允许）</span>
+            </div>
+            <div class="permission-item">
+                <span class="check-icon">✅</span>
+                <span class="permission-text">陀螺仪传感器权限（已允许）</span>
+            </div>
+            <button class="btn-allow" onclick="goToScreen(3)">允许并继续</button>
+        </div>
+    </div>
+    <!-- 阶段3：正常扫描 -->
+    <div class="screen screen-3" id="screen3">
+        <div class="scan-container">
+            <div class="scan-title">>> 正在初始化安全检测程序...</div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress1"></div>
+            </div>
+            <div class="scan-log" id="scanLog1"></div>
+        </div>
+    </div>
+    <!-- 阶段4：整蛊高潮 -->
+    <div class="screen screen-4" id="screen4">
+        <div class="scan-container">
+            <div class="warning-text">⚠️ 检测到恶意入侵！</div>
+            <div class="progress-bar">
+                <div class="progress-fill danger" id="progress2"></div>
+            </div>
+            <div class="emergency-log" id="emergencyLog"></div>
+        </div>
+    </div>
+    <!-- 阶段5：终极反转 -->
+    <div class="screen screen-5" id="screen5">
+        <div class="laugh-text">哈哈哈哈哈哈！<br>被骗啦！🤣</div>
+        <p class="tease-text">我什么都没偷到<br>但是你刚才紧张的样子<br>我已经记下来了！</p>
+        <img class="funny-image" src="https://img.freepik.com/free-vector/funny-face-concept_23-2148413392.jpg" alt="搞笑表情">
+        <button class="btn-continue" onclick="goToScreen(6)">继续 →</button>
+    </div>
+    <!-- 阶段6：最终页 -->
+    <div class="screen screen-6" id="screen6">
+        <div class="result-label">本次安全检测得分</div>
+        <div class="score-text">0分</div>
+        <p class="comment">你是我见过最容易上当的笨蛋<br>不过我还是爱你～</p>
+        <div class="btn-group">
+            <button class="btn-secondary" onclick="copyLink()">再坑一次别人</button>
+            <button class="btn-secondary" onclick="restart()">我要报复回去</button>
+        </div>
+    </div>
+    <script>
+        let vibrationInterval = null;
+        let currentScreen = 1;
+        function goToScreen(num) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('screen' + num).classList.add('active');
+            currentScreen = num;
+            if (num === 3) startScan();
+            if (num === 4) startPanic();
+            if (num === 5) stopAllEffects();
+            if (num === 6) {
+                stopAllEffects();
+                document.getElementById('escHint').style.display = 'none';
+            }
+        }
+        function vibrate(duration) {
+            if (navigator.vibrate) {
+                navigator.vibrate(duration);
+            }
+        }
+        function startVibration(pattern) {
+            stopVibration();
+            if (navigator.vibrate) {
+                vibrationInterval = setInterval(() => {
+                    navigator.vibrate(pattern);
+                }, pattern * 2 + 100);
+            }
+        }
+        function stopVibration() {
+            if (vibrationInterval) {
+                clearInterval(vibrationInterval);
+                vibrationInterval = null;
+            }
+            if (navigator.vibrate) {
+                navigator.vibrate(0);
+            }
+        }
+        function flashScreen() {
+            const overlay = document.getElementById('flashOverlay');
+            overlay.classList.add('flash');
+            setTimeout(() => overlay.classList.remove('flash'), 120);
+        }
+        function stopAllEffects() {
+            stopVibration();
+            const overlay = document.getElementById('flashOverlay');
+            overlay.style.opacity = 0;
+        }
+        function playLaughSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                oscillator.type = 'sine';
+                gainNode.gain.value = 0.25;
+                
+                const now = audioCtx.currentTime;
+                oscillator.frequency.setValueAtTime(523.25, now);
+                oscillator.frequency.setValueAtTime(659.25, now + 0.15);
+                oscillator.frequency.setValueAtTime(783.99, now + 0.3);
+                oscillator.frequency.setValueAtTime(1046.50, now + 0.45);
+                
+                oscillator.start(now);
+                oscillator.stop(now + 0.7);
+            } catch(e) {}
+        }
+        function startScan() {
+            const progress = document.getElementById('progress1');
+            const log = document.getElementById('scanLog1');
+            log.innerHTML = '';
+            
+            const logs = [
+                '正在扫描系统漏洞...',
+                '正在检查应用权限...',
+                '正在分析网络环境...',
+                '正在验证设备指纹...'
+            ];
+            let percent = 0;
+            let logIndex = 0;
+            const scanInterval = setInterval(() => {
+                percent += 2;
+                progress.style.width = percent + '%';
+                vibrate(40);
+                if (percent >= (logIndex + 1) * 15 && logIndex < logs.length) {
+                    const item = document.createElement('div');
+                    item.className = 'log-item';
+                    item.textContent = '> ' + logs[logIndex];
+                    log.appendChild(item);
+                    logIndex++;
+                }
+                if (percent >= 60) {
+                    clearInterval(scanInterval);
+                    setTimeout(() => goToScreen(4), 400);
+                }
+            }, 100);
+        }
+        function startPanic() {
+            const progress = document.getElementById('progress2');
+            const log = document.getElementById('emergencyLog');
+            log.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => flashScreen(), i * 150);
+            }
+            startVibration([200, 100, 200, 100, 200]);
+            const emergencyLogs = [
+                { text: '⚡ 检测到异常网络请求！', delay: 0 },
+                { text: '🔴 防火墙已被绕过！', delay: 400 },
+                { text: '🔴 正在建立加密隧道...', delay: 800 },
+                { text: '🔓 加密隧道已建立 [IP: 185.234.xx.xx]', delay: 1200 },
+                { text: '', delay: 1500 },
+                { text: '📸 正在扫描相册...', delay: 1800 },
+                { text: '📸 正在提取照片: IMG_0001.jpg', delay: 2200 },
+                { text: '📸 正在提取照片: IMG_0002.jpg', delay: 2500 },
+                { text: '📸 正在提取照片: IMG_0003.jpg', delay: 2800 },
+                { text: '📸 正在提取照片: IMG_0004.jpg', delay: 3100 },
+                { text: '📸 正在提取照片: IMG_0005.jpg', delay: 3400 },
+                { text: '📸 正在提取照片: IMG_0006.jpg', delay: 3700 },
+                { text: '📸 正在提取照片: IMG_0007.jpg', delay: 4000 },
+                { text: '📸 正在提取照片: IMG_0008.jpg', delay: 4300 },
+                { text: '📸 共发现 247 张照片，已提取 (45/247)', delay: 4700 },
+                { text: '📸 共发现 247 张照片，已提取 (89/247)', delay: 5100 },
+                { text: '📸 共发现 247 张照片，已提取 (156/247)', delay: 5500 },
+                { text: '📸 照片打包完成: 1.2GB', delay: 5900 },
+                { text: '', delay: 6200 },
+                { text: '💬 正在破解微信数据库...', delay: 6500 },
+                { text: '💬 数据库解密中...', delay: 6900 },
+                { text: '💬 正在读取聊天记录...', delay: 7300 },
+                { text: '💬 群聊记录已复制 (12/423)', delay: 7700 },
+                { text: '💬 群聊记录已复制 (56/423)', delay: 8100 },
+                { text: '💬 私聊记录已复制 (89/786)', delay: 8500 },
+                { text: '💬 私聊记录已复制 (234/786)', delay: 8900 },
+                { text: '💬 红包记录已提取 (67条)', delay: 9300 },
+                { text: '💬 微信余额查询中...', delay: 9700 },
+                { text: '💰 检测到微信余额: ¥2,347.56', delay: 10100 },
+                { text: '', delay: 10400 },
+                { text: '📱 正在扫描通讯录...', delay: 10700 },
+                { text: '📱 通讯录已获取 (45/532)', delay: 11100 },
+                { text: '📱 通讯录已获取 (156/532)', delay: 11500 },
+                { text: '📱 通讯录已获取 (312/532)', delay: 11900 },
+                { text: '📱 通话记录已复制 (78/890)', delay: 12300 },
+                { text: '📱 通话记录已复制 (245/890)', delay: 12700 },
+                { text: '', delay: 13000 },
+                { text: '📍 正在定位当前位置...', delay: 13300 },
+                { text: '📍 GPS坐标锁定成功！', delay: 13700 },
+                { text: '📍 当前位置: 39.9042°N, 116.4074°E', delay: 14100 },
+                { text: '📍 精度: ±3米', delay: 14500 },
+                { text: '', delay: 14800 },
+                { text: '📧 正在扫描短信记录...', delay: 15100 },
+                { text: '📧 验证码短信已提取 (23条)', delay: 15500 },
+                { text: '📧 银行通知已提取 (8条)', delay: 15900 },
+                { text: '', delay: 16200 },
+                { text: '🌐 正在获取浏览器历史...', delay: 16500 },
+                { text: '🌐 搜索记录已复制 (156条)', delay: 16900 },
+                { text: '🌐 书签已同步', delay: 17300 },
+                { text: '', delay: 17600 },
+                { text: '📦 正在打包全部数据...', delay: 17900 },
+                { text: '📦 数据包大小: 3.7GB', delay: 18300 },
+                { text: '📦 正在压缩... 87%', delay: 18700 },
+                { text: '📦 压缩完成！', delay: 19100 },
+                { text: '', delay: 19400 },
+                { text: '☁️ 正在上传至境外服务器...', delay: 19700 },
+                { text: '☁️ 上传进度: 23%', delay: 20100 },
+                { text: '☁️ 上传进度: 67%', delay: 20500 },
+                { text: '☁️ 上传进度: 89%', delay: 20900 },
+                { text: '☁️ 上传进度: 98%', delay: 21300 },
+                { text: '☁️ ☠️ 上传完成！数据已全部泄露！', delay: 21700, final: true }
+            ];
+            emergencyLogs.forEach(item => {
+                setTimeout(() => {
+                    if (item.text === '') {
+                        log.appendChild(document.createElement('br'));
+                        return;
+                    }
+                    const div = document.createElement('div');
+                    div.className = 'log-item';
+                    if (item.final) {
+                        div.style.color = '#ff0000';
+                        div.style.fontWeight = 'bold';
+                        div.style.fontSize = '16px';
+                        stopVibration();
+                    }
+                    div.textContent = item.text;
+                    log.appendChild(div);
+                    log.scrollTop = log.scrollHeight;
+                }, item.delay);
+            });
+            let percent = 60;
+            const panicInterval = setInterval(() => {
+                percent += 0.15;
+                progress.style.width = percent + '%';
+                if (percent >= 99) {
+                    clearInterval(panicInterval);
+                    setTimeout(() => {
+                        goToScreen(5);
+                        playLaughSound();
+                    }, 500);
+                }
+            }, 25);
+        }
+        function copyLink() {
+            const url = window.location.href;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(url);
+            } else {
+                const input = document.createElement('input');
+                input.value = url;
+                document.body.appendChild(input);
+                input.select();
+                document.execCommand('copy');
+                document.body.removeChild(input);
+            }
+            const toast = document.getElementById('toast');
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+        function restart() {
+            location.reload();
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                goToScreen(6);
+            }
+        });
+    </script>
+</body>
+</html>
